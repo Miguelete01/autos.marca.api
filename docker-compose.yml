@@ -1,0 +1,40 @@
+services:
+  postgresdb:
+    image: postgres:18.2
+    container_name: postgresdb
+    environment:
+      POSTGRES_DB: AutosDb
+      POSTGRES_USER: autosuser
+      POSTGRES_PASSWORD: autospassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - local_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autosuser -d AutosDb -h 127.0.0.1 -p 5432"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  autos.api:
+    build:
+      context: .
+      dockerfile: Autos.Api/Dockerfile
+    image: ${DOCKER_REGISTRY-}autosapi
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_URLS=http://+:5000
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__dockerContainerAutosDb=Host=postgresdb;Port=5432;Database=AutosDb;Username=autosuser;Password=autospassword;
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+
+networks:
+  default:
+    name: my_network
+
+volumes:
+  local_pgdata:
